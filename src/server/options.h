@@ -15,8 +15,11 @@
 
 // how many processes are allowed to run in parallel
 extern int parallel;
-// the name of the socket (path)
+// the name of the socket (path); NULL when --client-fd is used
 extern char* socketname;
+// a pre-connected client socket (e.g. one end of a socketpair(2))
+// passed by the parent process; -1 when --socket is used instead
+extern int clientfd;
 // enable or disable logging
 extern bool logging;
 // start in single client mode

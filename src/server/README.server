@@ -25,8 +25,13 @@ This is a VC server for Why3. It implements the following functionalities:
 Command line options
 ====================
 
-   -j <n>      the maximum number of processes to spawn in parallel
-   --socket    the name of the socket or named pipe
+   -j <n>          the maximum number of processes to spawn in parallel
+   --socket        the name of the socket or named pipe
+   --client-fd <n> (unix only) do not create a listening socket; instead,
+                   use file descriptor <n>, inherited from the parent
+                   process (typically one end of a socketpair(2)), as the
+                   connection to a single already-connected client; implies
+                   --single-client; mutually exclusive with --socket
 
  Protocol
 =========

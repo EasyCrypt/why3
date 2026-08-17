@@ -695,6 +695,10 @@ int main(int argc, char **argv) {
    // that they don't open pop-ups either in case of crash.
    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
    parse_options(argc, argv);
+   if (clientfd != -1) {
+      printf("--client-fd is not supported on Windows\n");
+      exit(1);
+   }
    init();
    while (1) {
       schedule_new_jobs();

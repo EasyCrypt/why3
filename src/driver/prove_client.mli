@@ -23,6 +23,14 @@ val connect_internal : string -> unit
    raise AlreadyConnected if a server is already running
  *)
 
+val connect_external_fd : Unix.file_descr -> unit
+(** uses an already-connected socket (e.g. one end of a socketpair(2), whose
+    other end was given to a server started with --client-fd) as the
+    connection to the server
+
+  raise AlreadyConnected if a server is already running
+ *)
+
 
 val is_connected : unit -> bool
 (** checks if a server is already running *)

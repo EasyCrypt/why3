@@ -17,6 +17,7 @@
 int parallel = 1;
 /* global data doesn't need null initialization, so none provided here */
 char* socketname;
+int clientfd = -1;
 bool logging = false;
 bool single_client = false;
 
@@ -24,6 +25,7 @@ void parse_options(int argc, char **argv) {
   static struct option long_options[] = {
     /* These options set a flag. */
     {"socket", required_argument, 0, 's'},
+    {"client-fd", required_argument, 0, 'f'},
     {"logging", no_argument, 0, 'l'},
     {"single-client", no_argument, 0, 'i'},
     {0, 0, 0, 0}
@@ -68,6 +70,17 @@ void parse_options(int argc, char **argv) {
          socketname = optarg;
          break;
 
+       case 'f': {
+         char* endptr = NULL;
+         errno = 0;
+         clientfd = strtol(optarg, &endptr, 10);
+         if (errno != 0 || endptr == optarg || *endptr != '\0' || clientfd < 0) {
+            printf("--client-fd requires a non-negative number\n");
+            exit(1);
+         }
+         break;
+       }
+
        case '?':
          /* getopt_long already printed an error message. */
          exit (1);
@@ -80,8 +93,17 @@ void parse_options(int argc, char **argv) {
     printf("extra arguments, stopping [opt_index=%d,argc=%d]\n",optind,argc);
     exit(1);
   }
-  if (socketname == NULL) {
-    printf("need to specify a socket name using --socket\n");
+  if (socketname == NULL && clientfd == -1) {
+    printf("need to specify a socket name using --socket, or a pre-connected client socket using --client-fd\n");
     exit(1);
+  }
+  if (socketname != NULL && clientfd != -1) {
+    printf("--socket and --client-fd are mutually exclusive\n");
+    exit(1);
+  }
+  // a pre-connected client is necessarily unique: no further client can
+  // ever connect, so the server must exit when that client disconnects
+  if (clientfd != -1) {
+    single_client = true;
   }
 }

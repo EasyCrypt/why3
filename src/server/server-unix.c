@@ -139,16 +139,8 @@ int open_temp_file(char* dir, char** outfile) {
   return mkstemp(template);
 }
 
-void server_accept_client() {
-  struct sockaddr_un remote;
+void server_register_client(int fd) {
   pclient client;
-  int fd;
-  socklen_t len;
-  len = sizeof(struct sockaddr_un);
-  fd = accept(server_sock, (struct sockaddr*) &remote, &len);
-  if (fd == -1) {
-    shutdown_with_msg("error accepting a client");
-  }
   client = (pclient) malloc(sizeof(t_client));
   client->fd = fd;
   client->readbuf = init_readbuf(READ_ONCE);
@@ -156,6 +148,18 @@ void server_accept_client() {
   list_append(clients, fd, (void*)client);
   log_msg("accepted client %d", fd);
   add_to_poll_list(fd, POLLIN);
+}
+
+void server_accept_client() {
+  struct sockaddr_un remote;
+  int fd;
+  socklen_t len;
+  len = sizeof(struct sockaddr_un);
+  fd = accept(server_sock, (struct sockaddr*) &remote, &len);
+  if (fd == -1) {
+    shutdown_with_msg("error accepting a client");
+  }
+  server_register_client(fd);
 }
 
 // Handling of termination
@@ -294,6 +298,29 @@ void server_init_listening(char* socketname, int parallel) {
   free(socketname_copy1);
   free(socketname_copy2);
   add_to_poll_list(server_sock, POLLIN);
+  init_process_list();
+  setup_child_pipe();
+  set_sigterm_handler();
+}
+
+// Alternative to server_init_listening: no listening socket is created;
+// instead, the given file descriptor, inherited from the parent process
+// (typically one end of a socketpair(2)), is used as the connection to a
+// single, already-connected client. This allows running the server in
+// sandboxes that forbid bind(2).
+void server_init_client_fd(int fd, int parallel) {
+  current_dir = get_cur_dir();
+  init_logging();
+  if (fcntl(fd, F_GETFD) == -1) {
+    fprintf(stderr, "--client-fd does not refer to a valid file descriptor\n");
+    shutdown_with_msg("--client-fd does not refer to a valid file descriptor");
+  }
+  init_request_queue();
+  clients = init_list(parallel);
+  poll_len = 2 + parallel;
+  poll_list = (struct pollfd*) malloc(sizeof(struct pollfd) * poll_len);
+  poll_num = 0;
+  server_register_client(fd);
   init_process_list();
   setup_child_pipe();
   set_sigterm_handler();
@@ -590,7 +617,9 @@ void handle_msg(pclient client, int key) {
 }
 
 void shutdown_server() {
-  unlink(socketname);
+  if (socketname != NULL) {
+    unlink(socketname);
+  }
   shutdown_with_msg("last client disconnected");
 }
 
@@ -641,7 +670,11 @@ int main(int argc, char **argv) {
   struct pollfd* cur;
   pclient client;
   parse_options(argc, argv);
-  server_init_listening(socketname, parallel);
+  if (clientfd != -1) {
+    server_init_client_fd(clientfd, parallel);
+  } else {
+    server_init_listening(socketname, parallel);
+  }
   while (1) {
     schedule_new_jobs();
     poll_list_clean();

@@ -112,6 +112,11 @@ let connect_external socket_name =
   Buffer.clear recv_buf;
   client_connect ~fail:true socket_name
 
+let connect_external_fd fd =
+  if is_connected () then raise AlreadyConnected;
+  Buffer.clear recv_buf;
+  socket := Some fd
+
 let connect_internal libdir =
   if is_connected () then raise AlreadyConnected;
   Buffer.clear recv_buf;
